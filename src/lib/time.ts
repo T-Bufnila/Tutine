@@ -57,6 +57,14 @@ export function fmtRange(start: string, end: string, use24h: boolean): string {
   return end ? `${fmtTime(start, use24h)} - ${fmtTime(end, use24h)}` : fmtTime(start, use24h);
 }
 
+/** Minutes as `25 min`, `1h` or `1h 30m`. */
+export function fmtDuration(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m ? `${h}h ${m}m` : `${h}h`;
+}
+
 /** Seconds as `MM:SS`. */
 export function fmtClock(totalSeconds: number): string {
   return `${pad(Math.floor(totalSeconds / 60))}:${pad(totalSeconds % 60)}`;

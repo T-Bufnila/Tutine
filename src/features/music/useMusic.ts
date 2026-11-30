@@ -1,14 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useLatest } from "../../hooks/useLatest";
 import { useStoredState } from "../../hooks/useStoredState";
 import * as spotify from "../../lib/spotify";
-import { startLofi } from "../../lib/youtube";
-import type { LofiPlayer } from "../../lib/youtube";
+import { fetchYouTubeTitle, LOFI_TRACKS, startYouTube } from "../../lib/youtube";
+import type { YouTubePlayer, YouTubeTrack } from "../../lib/youtube";
 
 export type MusicSource = "spotify" | "youtube";
 
 const SPOTIFY_POLL_MS = 5000;
 const DEFAULT_LOFI_VOLUME = 60;
 const DEFAULT_SPOTIFY_VOLUME = 50;
+const MAX_RECENT_LINKS = 10;
+
+/** A YouTube link the user pasted; the title is filled in once it has played. */
+export interface RecentLink extends YouTubeTrack {
+  url: string;
+  title: string;
+}
+
+/** What the YouTube player is on: the lofi streams or a recent link's key. */
+export const LOFI = "lofi";
+
+export const linkKey = (t: YouTubeTrack) => `${t.videoId ?? ""}|${t.listId ?? ""}`;
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -17,6 +30,21 @@ export function useMusic() {
   const [source, setSource] = useState<MusicSource | null>(null);
   const [playing, setPlaying] = useState(false);
   const [spotifyOpen, setSpotifyOpen] = useState(false);
+  const [youtubeOpen, setYouTubeOpen] = useState(false);
+  const [recentLinks, setRecentLinks] = useStoredState<RecentLink[]>("youtubeRecent", []);
+  const latestRecent = useLatest(recentLinks);
+
+  /** Fills in a recent link's title if it doesn't have one yet. */
+  const nameLink = useCallback(
+    (key: string, title: string) => {
+      const links = latestRecent.current;
+      if (links.some((l) => linkKey(l) === key && !l.title)) {
+        setRecentLinks(links.map((l) => (linkKey(l) === key ? { ...l, title } : l)));
+      }
+    },
+    [latestRecent, setRecentLinks],
+  );
+  const [youtubeNow, setYouTubeNow] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [lofiVolume, setLofiVolume] = useStoredState("lofiVolume", DEFAULT_LOFI_VOLUME);
   // Spotify keeps its own volume; we only mirror the device's value.
@@ -24,11 +52,12 @@ export function useMusic() {
 
   // Hidden container the YouTube embed is mounted into.
   const hostRef = useRef<HTMLDivElement>(null);
-  const lofi = useRef<LofiPlayer | null>(null);
+  const lofi = useRef<YouTubePlayer | null>(null);
 
   const stopYouTube = useCallback(() => {
     lofi.current?.destroy();
     lofi.current = null;
+    setYouTubeNow(null);
   }, []);
 
   useEffect(() => stopYouTube, [stopYouTube]);
@@ -45,30 +74,84 @@ export function useMusic() {
     return () => clearInterval(timer);
   }, [source]);
 
-  const toggleYouTube = useCallback(() => {
-    setError(null);
-    if (source === "youtube") {
+  const startQueue = useCallback(
+    (queue: YouTubeTrack[], startIndex: number, isLofi: boolean) => {
+      setError(null);
       stopYouTube();
-      setSource(null);
-      setPlaying(false);
-      return;
-    }
-    if (source === "spotify") spotify.pause().catch(() => undefined);
+      if (source === "spotify") spotify.pause().catch(() => undefined);
 
-    setSpotifyOpen(false);
-    setSource("youtube");
-    setPlaying(true);
-    if (hostRef.current) {
-      lofi.current = startLofi(hostRef.current, {
+      setSpotifyOpen(false);
+      setYouTubeOpen(false);
+      setSource("youtube");
+      setPlaying(true);
+      setYouTubeNow(isLofi ? LOFI : linkKey(queue[startIndex]));
+      if (!hostRef.current) return;
+      lofi.current = startYouTube(hostRef.current, {
+        queue,
+        startIndex,
         volume: lofiVolume,
+        retryFirst: isLofi,
         onPlaying: setPlaying,
+        onTrack: (index, title) => {
+          if (isLofi) return;
+          const key = linkKey(queue[index]);
+          setYouTubeNow(key);
+          // A playlist's name comes from fetchYouTubeTitle; the player only knows the current video.
+          if (!queue[index].listId) nameLink(key, title);
+        },
         onError: (message) => {
           setPlaying(false);
           setError(message);
         },
       });
-    }
-  }, [source, stopYouTube, lofiVolume]);
+    },
+    [source, stopYouTube, lofiVolume, nameLink],
+  );
+
+  const playLofi = useCallback(
+    () => startQueue(LOFI_TRACKS, Math.floor(Math.random() * LOFI_TRACKS.length), true),
+    [startQueue],
+  );
+
+  /** Plays a link and moves it to the top of the recent list; skip continues down that list. */
+  const playLink = useCallback(
+    (link: RecentLink) => {
+      const key = linkKey(link);
+      const existing = recentLinks.find((l) => linkKey(l) === key);
+      const top = existing ? { ...existing, url: link.url } : link;
+      const links = [top, ...recentLinks.filter((l) => linkKey(l) !== key)].slice(0, MAX_RECENT_LINKS);
+      setRecentLinks(links);
+      if (!top.title) {
+        void fetchYouTubeTitle(top).then((title) => title && nameLink(key, title));
+      }
+      startQueue(
+        links.map(({ videoId, listId }) => ({ videoId, listId })),
+        0,
+        false,
+      );
+    },
+    [recentLinks, setRecentLinks, startQueue, nameLink],
+  );
+
+  const removeLink = useCallback(
+    (key: string) => setRecentLinks(recentLinks.filter((l) => linkKey(l) !== key)),
+    [recentLinks, setRecentLinks],
+  );
+
+  const stopYouTubePlayback = useCallback(() => {
+    stopYouTube();
+    setSource(null);
+    setPlaying(false);
+    setYouTubeOpen(false);
+  }, [stopYouTube]);
+
+  const openYouTube = useCallback(() => {
+    setError(null);
+    setSpotifyOpen(false);
+    setYouTubeOpen(true);
+  }, []);
+
+  const closeYouTube = useCallback(() => setYouTubeOpen(false), []);
 
   const openSpotify = useCallback(() => {
     setError(null);
@@ -77,6 +160,7 @@ export function useMusic() {
       setSource(null);
       setPlaying(false);
     }
+    setYouTubeOpen(false);
     setSpotifyOpen(true);
   }, [source, stopYouTube]);
 
@@ -143,7 +227,15 @@ export function useMusic() {
     error,
     spotifyOpen,
     hostRef,
-    toggleYouTube,
+    youtubeOpen,
+    youtubeNow,
+    recentLinks,
+    openYouTube,
+    closeYouTube,
+    playLofi,
+    playLink,
+    removeLink,
+    stopYouTube: stopYouTubePlayback,
     openSpotify,
     closeSpotify,
     spotifyStarted,

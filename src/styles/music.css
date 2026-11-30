@@ -70,6 +70,36 @@
   cursor: default;
 }
 
+/* --- YouTube popup ------------------------------------------------------ */
+
+.youtube-url {
+  margin-bottom: 6px;
+}
+.youtube-url input {
+  flex: 1;
+  min-width: 0;
+}
+.music-playlist.current {
+  background: color-mix(in srgb, var(--red) 22%, transparent);
+  color: var(--red);
+}
+.youtube-recent-label {
+  margin: 10px 0 4px;
+}
+.youtube-recent {
+  list-style: none;
+  padding: 0;
+}
+.youtube-recent-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.youtube-recent-item .music-playlist {
+  flex: 1;
+  min-width: 0;
+}
+
 /* --- Mini player --------------------------------------------------------- */
 
 .mini-player {

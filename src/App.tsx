@@ -6,6 +6,7 @@ import { RoutinePreview } from "./features/routines/RoutinePreview";
 import { SettingsView } from "./features/settings/SettingsView";
 import { MiniPlayer } from "./features/music/MiniPlayer";
 import { SpotifyModal } from "./features/music/SpotifyModal";
+import { YouTubeModal } from "./features/music/YouTubeModal";
 import { useMusic } from "./features/music/useMusic";
 import { Sidebar } from "./features/sidebar/Sidebar";
 import { TagConfigView } from "./features/tags/TagConfigView";
@@ -153,6 +154,7 @@ export default function App() {
           {renderView()}
         </main>
         {music.spotifyOpen ? <SpotifyModal onClose={music.closeSpotify} onStarted={music.spotifyStarted} /> : null}
+        {music.youtubeOpen ? <YouTubeModal music={music} /> : null}
         <MiniPlayer music={music} />
         <div className="music-host" ref={music.hostRef} aria-hidden="true" />
         {helpOpen ? <ShortcutsHelp onClose={() => setHelpOpen(false)} /> : null}

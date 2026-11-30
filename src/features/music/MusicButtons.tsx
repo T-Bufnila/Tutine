@@ -8,7 +8,7 @@ interface MusicButtonsProps {
 
 /** Spotify (left) and YouTube (right) share one row, each taking half. */
 export function MusicButtons({ music, collapsed }: MusicButtonsProps) {
-  const { source, openSpotify, toggleYouTube } = music;
+  const { source, openSpotify, openYouTube } = music;
   return (
     <div className={`music-row ${collapsed ? "collapsed" : ""}`}>
       <button
@@ -22,10 +22,9 @@ export function MusicButtons({ music, collapsed }: MusicButtonsProps) {
       </button>
       <button
         className={`music-btn youtube ${source === "youtube" ? "active" : ""}`}
-        title={source === "youtube" ? "Stop lofi" : "Play lofi on YouTube"}
-        aria-label="YouTube lofi"
-        aria-pressed={source === "youtube"}
-        onClick={toggleYouTube}
+        title="YouTube"
+        aria-label="YouTube"
+        onClick={openYouTube}
       >
         <YouTubeIcon />
         {collapsed ? null : "YouTube"}

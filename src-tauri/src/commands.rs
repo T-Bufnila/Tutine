@@ -124,22 +124,28 @@ pub fn toggle_todo(state: State<AppDb>, id: i64, done: bool) -> CmdResult<()> {
     with_db(&state, |c| todos::set_done(c, id, done))
 }
 
-#[tauri::command]
-pub fn add_custom_todo(state: State<AppDb>, title: String, start_time: String, end_time: String) -> CmdResult<()> {
-    require(&title, "Title is required")?;
-    with_db(&state, |c| todos::add_custom(c, &title, &start_time, &end_time))
+/// A temp todo can take at most a whole day.
+const MAX_TODO_MINUTES: i64 = 24 * 60;
+
+fn check_duration(minutes: i64) -> CmdResult<()> {
+    if !(0..=MAX_TODO_MINUTES).contains(&minutes) {
+        return Err(format!("Time needed must be between 0 and {MAX_TODO_MINUTES} minutes"));
+    }
+    Ok(())
 }
 
 #[tauri::command]
-pub fn update_custom_todo(
-    state: State<AppDb>,
-    id: i64,
-    title: String,
-    start_time: String,
-    end_time: String,
-) -> CmdResult<()> {
+pub fn add_custom_todo(state: State<AppDb>, title: String, duration_minutes: i64) -> CmdResult<()> {
     require(&title, "Title is required")?;
-    with_db(&state, |c| todos::update_custom(c, id, &title, &start_time, &end_time))
+    check_duration(duration_minutes)?;
+    with_db(&state, |c| todos::add_custom(c, &title, duration_minutes))
+}
+
+#[tauri::command]
+pub fn update_custom_todo(state: State<AppDb>, id: i64, title: String, duration_minutes: i64) -> CmdResult<()> {
+    require(&title, "Title is required")?;
+    check_duration(duration_minutes)?;
+    with_db(&state, |c| todos::update_custom(c, id, &title, duration_minutes))
 }
 
 #[tauri::command]

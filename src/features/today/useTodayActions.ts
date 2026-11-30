@@ -43,9 +43,8 @@ export function useTodayActions({ today, run, reloadToday, alert }: Deps) {
         return mutate(() => api.toggleTodo(todo.id, !todo.done));
       },
 
-      addTemp: (title: string, start: string, end: string) => mutate(() => api.addCustomTodo(title, start, end)),
-      editTemp: (id: number, title: string, start: string, end: string) =>
-        mutate(() => api.updateCustomTodo(id, title, start, end)),
+      addTemp: (title: string, minutes: number) => mutate(() => api.addCustomTodo(title, minutes)),
+      editTemp: (id: number, title: string, minutes: number) => mutate(() => api.updateCustomTodo(id, title, minutes)),
       deleteTemp: (id: number) => mutate(() => api.deleteCustomTodo(id)),
 
       startBreak: (todo: Todo) => start(todo.id, todo.breakMinutes),

@@ -57,10 +57,10 @@ export const api = {
   // Today's todos
   getToday: () => invoke<TodayData>("get_today"),
   toggleTodo: (id: number, done: boolean) => invoke<void>("toggle_todo", { id, done }),
-  addCustomTodo: (title: string, startTime: string, endTime: string) =>
-    invoke<void>("add_custom_todo", { title, startTime, endTime }),
-  updateCustomTodo: (id: number, title: string, startTime: string, endTime: string) =>
-    invoke<void>("update_custom_todo", { id, title, startTime, endTime }),
+  addCustomTodo: (title: string, durationMinutes: number) =>
+    invoke<void>("add_custom_todo", { title, durationMinutes }),
+  updateCustomTodo: (id: number, title: string, durationMinutes: number) =>
+    invoke<void>("update_custom_todo", { id, title, durationMinutes }),
   deleteCustomTodo: (id: number) => invoke<void>("delete_custom_todo", { id }),
 
   // Future Ref

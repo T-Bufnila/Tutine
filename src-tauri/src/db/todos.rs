@@ -13,14 +13,15 @@ struct NewTodo<'a> {
     start_time: &'a str,
     end_time: &'a str,
     break_minutes: i64,
+    duration_minutes: i64,
     tag_id: Option<i64>,
     done: bool,
 }
 
 fn insert(conn: &Connection, t: &NewTodo) -> Res<()> {
     conn.execute(
-        "INSERT INTO todos(date, kind, title, start_time, end_time, break_minutes, tag_id, done)
-         VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        "INSERT INTO todos(date, kind, title, start_time, end_time, break_minutes, duration_minutes, tag_id, done)
+         VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
         params![
             t.date,
             t.kind,
@@ -28,6 +29,7 @@ fn insert(conn: &Connection, t: &NewTodo) -> Res<()> {
             t.start_time,
             t.end_time,
             t.break_minutes,
+            t.duration_minutes,
             t.tag_id,
             t.done as i64
         ],
@@ -43,9 +45,10 @@ fn map_todo(r: &Row) -> Res<Todo> {
         start_time: r.get(3)?,
         end_time: r.get(4)?,
         break_minutes: r.get(5)?,
-        tag_id: r.get(6)?,
-        done: r.get::<_, i64>(7)? != 0,
-        note: r.get(8)?,
+        duration_minutes: r.get(6)?,
+        tag_id: r.get(7)?,
+        done: r.get::<_, i64>(8)? != 0,
+        note: r.get(9)?,
     })
 }
 
@@ -89,6 +92,7 @@ fn generate_from_routine(
                 start_time: &item.start_time,
                 end_time: &item.end_time,
                 break_minutes: item.break_minutes,
+                duration_minutes: 0,
                 tag_id: item.tag_id,
                 done: was_done(KIND_ROUTINE, &item.title, &item.start_time),
             },
@@ -105,6 +109,7 @@ fn generate_from_routine(
                     start_time: &item.end_time,
                     end_time: &break_end,
                     break_minutes: item.break_minutes,
+                    duration_minutes: 0,
                     tag_id: None,
                     done: was_done(KIND_BREAK, "Break", &item.end_time),
                 },
@@ -164,7 +169,7 @@ pub fn get_today(conn: &Connection) -> Res<TodayData> {
     let active = routines::active(conn)?;
 
     let mut stmt = conn.prepare(
-        "SELECT t.id, t.kind, t.title, t.start_time, t.end_time, t.break_minutes, t.tag_id, t.done,
+        "SELECT t.id, t.kind, t.title, t.start_time, t.end_time, t.break_minutes, t.duration_minutes, t.tag_id, t.done,
                 (SELECT n.note FROM future_notes n
                  WHERE n.date = t.date AND n.title = t.title AND n.start_time = t.start_time AND t.kind = ?2)
          FROM todos t WHERE t.date = ?1
@@ -200,7 +205,7 @@ pub fn set_done(conn: &Connection, id: i64, done: bool) -> Res<()> {
     history::recompute(conn, &date)
 }
 
-pub fn add_custom(conn: &Connection, title: &str, start_time: &str, end_time: &str) -> Res<()> {
+pub fn add_custom(conn: &Connection, title: &str, duration_minutes: i64) -> Res<()> {
     let date = time::fmt_date(time::today());
     insert(
         conn,
@@ -208,9 +213,10 @@ pub fn add_custom(conn: &Connection, title: &str, start_time: &str, end_time: &s
             date: &date,
             kind: KIND_CUSTOM,
             title: title.trim(),
-            start_time,
-            end_time,
+            start_time: "",
+            end_time: "",
             break_minutes: 0,
+            duration_minutes,
             tag_id: None,
             done: false,
         },
@@ -218,10 +224,12 @@ pub fn add_custom(conn: &Connection, title: &str, start_time: &str, end_time: &s
     history::recompute(conn, &date)
 }
 
-pub fn update_custom(conn: &Connection, id: i64, title: &str, start_time: &str, end_time: &str) -> Res<()> {
+pub fn update_custom(conn: &Connection, id: i64, title: &str, duration_minutes: i64) -> Res<()> {
+    // Clears any start/end time left over from before temp todos used a duration.
     conn.execute(
-        "UPDATE todos SET title = ?1, start_time = ?2, end_time = ?3 WHERE id = ?4 AND kind = ?5",
-        params![title.trim(), start_time, end_time, id, KIND_CUSTOM],
+        "UPDATE todos SET title = ?1, duration_minutes = ?2, start_time = '', end_time = ''
+         WHERE id = ?3 AND kind = ?4",
+        params![title.trim(), duration_minutes, id, KIND_CUSTOM],
     )?;
     Ok(())
 }

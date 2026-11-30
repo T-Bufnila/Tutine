@@ -4,9 +4,10 @@ import { useHintedLabel, useShortcut } from "../../hooks/useShortcuts";
 
 interface TodoFormValues {
   title: string;
-  startTime: string;
-  endTime: string;
+  durationMinutes: number;
 }
+
+const MAX_MINUTES = 24 * 60;
 
 interface TodoFormProps {
   title: string;
@@ -17,16 +18,16 @@ interface TodoFormProps {
 
 export function TodoForm({ title, initial, onSave, onClose }: TodoFormProps) {
   const [name, setName] = useState(initial?.title ?? "");
-  const [startTime, setStartTime] = useState(initial?.startTime ?? "");
-  const [endTime, setEndTime] = useState(initial?.endTime ?? "");
+  const [minutes, setMinutes] = useState(initial?.durationMinutes ? String(initial.durationMinutes) : "");
 
-  const endBeforeStart = startTime !== "" && endTime !== "" && endTime <= startTime;
-  const endWithoutStart = endTime !== "" && startTime === "";
-  const canSave = name.trim() !== "" && !endBeforeStart && !endWithoutStart;
+  const trimmed = minutes.trim();
+  const parsed = Number(trimmed);
+  const invalidMinutes = trimmed !== "" && (!Number.isInteger(parsed) || parsed < 1 || parsed > MAX_MINUTES);
+  const canSave = name.trim() !== "" && !invalidMinutes;
 
   const submit = () => {
     if (!canSave) return;
-    onSave({ title: name.trim(), startTime, endTime });
+    onSave({ title: name.trim(), durationMinutes: trimmed === "" ? 0 : parsed });
     onClose();
   };
 
@@ -48,18 +49,23 @@ export function TodoForm({ title, initial, onSave, onClose }: TodoFormProps) {
           placeholder="What needs doing today?"
         />
       </label>
-      <div className="row">
-        <label className="field">
-          <span>Start (optional)</span>
-          <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>End (optional)</span>
-          <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
-        </label>
-      </div>
-      {endBeforeStart ? <p className="error">End must be after start.</p> : null}
-      {endWithoutStart ? <p className="error">Add a start time too.</p> : null}
+      <label className="field">
+        <span>Minutes needed (optional)</span>
+        <input
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={MAX_MINUTES}
+          step={1}
+          value={minutes}
+          onChange={(e) => setMinutes(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") submit();
+          }}
+          placeholder="e.g. 25"
+        />
+      </label>
+      {invalidMinutes ? <p className="error">Enter a whole number of minutes, from 1 to {MAX_MINUTES}.</p> : null}
       <ModalActions>
         <button className="btn ghost" onClick={onClose}>
           Cancel

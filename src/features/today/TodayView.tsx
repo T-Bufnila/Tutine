@@ -38,9 +38,9 @@ export function TodayView({ today, tags, settings, now, actions, onOpenFutureRef
     .filter(Boolean)
     .join(" · ");
 
-  const saveForm = (title: string, start: string, end: string) => {
-    if (form?.todo) actions.editTemp(form.todo.id, title, start, end);
-    else actions.addTemp(title, start, end);
+  const saveForm = (title: string, minutes: number) => {
+    if (form?.todo) actions.editTemp(form.todo.id, title, minutes);
+    else actions.addTemp(title, minutes);
   };
 
   return (
@@ -103,7 +103,7 @@ export function TodayView({ today, tags, settings, now, actions, onOpenFutureRef
         <TodoForm
           title={form.todo ? "Edit temp todo" : "New temp todo"}
           initial={form.todo}
-          onSave={({ title, startTime, endTime }) => saveForm(title, startTime, endTime)}
+          onSave={({ title, durationMinutes }) => saveForm(title, durationMinutes)}
           onClose={() => setForm(null)}
         />
       ) : null}

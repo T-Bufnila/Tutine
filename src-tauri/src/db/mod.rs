@@ -77,7 +77,16 @@ pub fn open(path: &Path) -> Res<Connection> {
     conn.execute_batch("PRAGMA foreign_keys = ON;")?;
     conn.execute_batch(SCHEMA)?;
     migrate_tags(&conn)?;
+    migrate_todo_duration(&conn)?;
     Ok(conn)
+}
+
+/// Temp todos record how long they take instead of a start/end time.
+fn migrate_todo_duration(conn: &Connection) -> Res<()> {
+    if has_column(conn, "todos", "duration_minutes")? {
+        return Ok(());
+    }
+    conn.execute_batch("ALTER TABLE todos ADD COLUMN duration_minutes INTEGER NOT NULL DEFAULT 0;")
 }
 
 fn has_column(conn: &Connection, table: &str, column: &str) -> Res<bool> {

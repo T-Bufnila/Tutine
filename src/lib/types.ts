@@ -38,6 +38,8 @@ export interface Todo {
   startTime: string;
   endTime: string;
   breakMinutes: number;
+  /** Time a temp todo needs, in minutes; 0 when not set. */
+  durationMinutes: number;
   tagId: number | null;
   done: boolean;
   /** A note left in advance via Future Ref. */

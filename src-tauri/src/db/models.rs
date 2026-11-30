@@ -52,6 +52,8 @@ pub struct Todo {
     pub start_time: String,
     pub end_time: String,
     pub break_minutes: i64,
+    /// Time a temp todo needs, in minutes; 0 when not set.
+    pub duration_minutes: i64,
     pub tag_id: Option<i64>,
     pub done: bool,
     /// A note left in advance via Future Ref (routine todos only).
